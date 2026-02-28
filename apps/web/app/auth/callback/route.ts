@@ -10,6 +10,8 @@ export async function GET(request: Request) {
   // https://supabase.com/docs/guides/auth/auth-helpers/nextjs#managing-sign-in-with-code-exchange
   const cookieStore = cookies();
   const requestUrl = new URL(request.url);
+  const forwardedHost = request.headers.get('x-forwarded-host');
+  const forwardedProto = request.headers.get('x-forwarded-proto');
   const code = requestUrl.searchParams.get('code');
   const redirect = requestUrl.searchParams.get('successRedirect');
 
@@ -35,6 +37,9 @@ export async function GET(request: Request) {
     await supabase.auth.exchangeCodeForSession(code);
   }
 
+  const externalOrigin =
+    forwardedHost && forwardedProto ? `${forwardedProto}://${forwardedHost}` : requestUrl.origin;
+
   // URL to redirect to after sign in process completes
-  return NextResponse.redirect(new URL(redirect || '/', requestUrl.origin));
+  return NextResponse.redirect(new URL(redirect || '/', externalOrigin));
 }

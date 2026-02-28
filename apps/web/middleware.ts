@@ -69,17 +69,15 @@ export default async function middleware(req: NextRequest) {
   const path = url.pathname;
 
   // Get root domain
-  const rootDomain = hostname.includes('localhost')
-    ? hostname.split('.').slice(-1)[0]
-    : hostname.split('.').length >= 2
-    ? `${hostname.split('.').slice(-2).join('.')}`
-    : null;
+  const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || '';
+  const isKnownRootDomain = hostname === rootDomain || hostname.endsWith(`.${rootDomain}`);
+  const isWhitelistedCustomDomain = process.env.CUSTOM_DOMAIN_WHITELIST?.split(',')
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .includes(hostname);
 
   // If the request is for a custom domain, rewrite to project paths
-  if (
-    rootDomain !== process.env.NEXT_PUBLIC_ROOT_DOMAIN ||
-    process.env.CUSTOM_DOMAIN_WHITELIST?.split(',').includes(hostname)
-  ) {
+  if (!isKnownRootDomain || isWhitelistedCustomDomain) {
     // Retrieve the project from the database
     const { data, error } = (await supabase
       .from('project_configs')
@@ -118,12 +116,20 @@ export default async function middleware(req: NextRequest) {
       hostname === `${process.env.DASHBOARD_SUBDOMAIN}.${process.env.NEXT_PUBLIC_ROOT_DOMAIN}`)
   ) {
     // protect all app pages with authentication except for /login, /signup and /invite/*
-    if (!session.data.session && path !== '/login' && path !== '/signup' && !path.startsWith('/invite/')) {
-      return NextResponse.redirect(new URL('/login', req.url));
+    if (
+      !session.data.session &&
+      path !== '/login' &&
+      path !== '/signup' &&
+      path !== '/dash/login' &&
+      path !== '/dash/signup' &&
+      !path.startsWith('/invite/')
+    ) {
+      return NextResponse.redirect(new URL('/dash/login', req.url));
     }
 
     // rewrite / to /dash
-    return NextResponse.rewrite(new URL(`/dash${path === '/' ? '' : path}`, req.url), {
+    const dashPath = path === '/' ? '/dash' : path.startsWith('/dash') ? path : `/dash${path}`;
+    return NextResponse.rewrite(new URL(dashPath, req.url), {
       headers: {
         'x-pathname': path,
         'x-project': path.split('/')[1],

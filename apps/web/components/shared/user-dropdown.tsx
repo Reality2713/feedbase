@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { usePathname } from 'next/navigation';
+import { useMemo, useState } from 'react';
 import { createBrowserClient } from '@supabase/ssr';
 import { Avatar, AvatarFallback, AvatarImage } from 'ui/components/ui/avatar';
 import {
@@ -25,10 +26,16 @@ export default function UserDropdown({
   iconColor?: string | null;
 }) {
   const [isHover, setIsHover] = useState<string>('');
+  const pathname = usePathname();
   const supabase = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
   );
+  const feedbackProjectSlug = useMemo(() => {
+    const segments = pathname.split('/').filter(Boolean);
+    if (segments.length === 0) return 'hub';
+    return segments[0] === 'dash' ? (segments[1] || 'hub') : segments[0];
+  }, [pathname]);
 
   function handleLogout() {
     supabase.auth.signOut();
@@ -72,7 +79,7 @@ export default function UserDropdown({
         </UpdateProfileModal>
 
         {/* Feedback */}
-        <FeedbackModal projectSlug='hub'>
+        <FeedbackModal projectSlug={feedbackProjectSlug}>
           <DropdownMenuItem
             className='flex flex-row items-center justify-start gap-2 hover:cursor-pointer'
             onMouseEnter={() => {
